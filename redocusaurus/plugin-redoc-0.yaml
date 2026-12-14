@@ -1,29 +1,133 @@
 swagger: '2.0'
 info:
   title: StatusCake API
-  description: |
-    StatusCake API endpoints to manage monitoring resources.
+  description: >
+    The StatusCake API lets you manage your monitoring programmatically:
+
+    uptime, heartbeat, pagespeed and SSL checks, the contact groups that are
+
+    alerted when they fail, maintenance windows, and the locations that checks
+
+    run from. Everything is served over HTTPS from
+    `https://api.statuscake.com/v1`.
+
+    Requests send form-encoded data and responses are JSON.
+
 
     # Authentication
 
-    Documentation on API authentication can be found
-    [here](https://developers.statuscake.com/guides/api/authentication).
 
-    # Ratelimiting
+    Every request needs an API token, sent as a bearer token in the
 
-    Documentation on API ratelimiting can be found
-    [here](https://developers.statuscake.com/guides/api/ratelimiting).
+    `Authorization` header. A request without a valid token is rejected.
+
+
+    ```
+
+    curl https://api.statuscake.com/v1/uptime \
+      --header "Authorization: Bearer $STATUSCAKE_API_TOKEN"
+    ```
+
+
+    Keep tokens out of source control and command histories. The
+
+    [authentication
+    guide](https://developers.statuscake.com/guides/api/authentication)
+
+    explains how to create and manage them.
+
+
+    # Rate limiting
+
+
+    Requests are rate limited. When you send too many, the API answers with
+
+    `429 Too Many Requests` and does not carry out the request, so it is safe to
+
+    send the same request again after a short wait. Backing off a little more
+
+    each time works better than retrying immediately, and the official client
+
+    libraries do this for you. The
+
+    [rate limiting
+    guide](https://developers.statuscake.com/guides/api/ratelimiting)
+
+    describes the limits and what the API tells you about them.
+
 
     # Errors
 
-    Documentation on error handling can be found
-    [here](https://developers.statuscake.com/guides/api/errors).
 
-    # Handling Input Parameters
+    Successful requests answer with a `2xx` status. Anything else is an error,
+    and
 
-    Documentation on input parameters, including how to pass arrays to API
-    endpoints can be found
-    [here](https://developers.statuscake.com/guides/api/parameters).
+    the body is a JSON object with a `message`, and, when the problem is with
+
+    the input, an `errors` object that maps each field to the reasons it was
+
+    rejected:
+
+
+    ```json
+
+    {
+      "message": "Something went wrong",
+      "errors": {
+        "website_url": ["website url is required", "website url is not a valid URL"]
+      }
+    }
+
+    ```
+
+
+    The [errors guide](https://developers.statuscake.com/guides/api/errors)
+    lists
+
+    the status codes and what each one means.
+
+
+    # Sending Input
+
+
+    Requests that create or change a resource send their fields as
+
+    `application/x-www-form-urlencoded`, not JSON. Booleans are `true` or
+    `false`,
+
+    and dates and times are RFC 3339 timestamps such as `2026-01-02T15:04:05Z`.
+
+
+    Fields that take a list, such as `tags`, `contact_groups` or `regions`, are
+
+    sent by repeating the field name with square brackets, once for each item.
+
+    Sending the name without brackets, or joining the items with commas, will
+    not
+
+    be read as a list.
+
+
+    ```
+
+    curl https://api.statuscake.com/v1/uptime \
+      --header "Authorization: Bearer $STATUSCAKE_API_TOKEN" \
+      --data "name=Homepage" \
+      --data "test_type=HTTP" \
+      --data "website_url=https://www.example.com" \
+      --data "check_rate=300" \
+      --data "tags[]=production" \
+      --data "tags[]=web" \
+      --data "regions[]=london" \
+      --data "regions[]=paris"
+    ```
+
+
+    An empty list, `tags[]=`, clears the field when updating a resource. The
+
+    [parameters guide](https://developers.statuscake.com/guides/api/parameters)
+
+    has more on how input is read.
   version: 1.2.0
   termsOfService: https://www.statuscake.com/terms-and-conditions/
   contact:
@@ -54,13 +158,6 @@ tags:
     description: |
       The Maintenance Windows API provides methods to pause alerts from being
       sent for scheduled maintenance periods.
-
-      **NOTE**: the API endpoints concerned with maintenance windows will only
-      work with accounts registed to use the newer version of maintenance
-      windows. This version of maintenance windows is incompatible with the
-      original version and all existing windows will require migrating to be
-      further used. Presently a tool to automate the migration of maintenance
-      windows is under development.
   - name: pagespeed
     description: >
       The Pagespeed API provides methods to operate on pagespeed resources,
@@ -166,6 +263,35 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listContactGroups();
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_contact_groups()
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_contact_groups
+
+            pp res.data
     post:
       operationId: create-contact-group
       summary: Create a contact group
@@ -212,8 +338,8 @@ paths:
               res, err := client.CreateContactGroup(context.Background()).
                 Name("Operations Team").
                 EmailAddresses([]string{
-                  "johnsmit@example.com",
-                  "janesmit@example.com",
+                  "johnsmith@example.com",
+                  "janesmith@example.com",
                 }).
                 Execute()
               if err != nil {
@@ -222,6 +348,44 @@ paths:
 
               fmt.Printf("%+v\n", res.Data.NewID)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.createContactGroup({
+              name: 'Operations Team',
+              emailAddresses: ['johnsmith@example.com', 'janesmith@example.com'],
+            });
+
+            console.log(res.data.newId);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.create_contact_group(
+                name="Operations Team",
+                email_addresses=["johnsmith@example.com", "janesmith@example.com"],
+            )
+
+            print(res.data.new_id)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.create_contact_group(
+              'Operations Team',
+              email_addresses: ['johnsmith@example.com', 'janesmith@example.com'],
+            )
+
+            puts res.data.new_id
   /contact-groups/{group_id}:
     get:
       operationId: get-contact-group
@@ -272,6 +436,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.getContactGroup({
+              groupId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.get_contact_group("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.get_contact_group('123')
+
+            pp res.data
     put:
       operationId: update-contact-group
       summary: Update a contact group
@@ -320,14 +515,49 @@ paths:
               err := client.UpdateContactGroup(context.Background(), "123").
                 Name("Operations Team").
                 EmailAddresses([]string{
-                  "johnsmit@example.com",
-                  "janesmit@example.com",
+                  "johnsmith@example.com",
+                  "janesmith@example.com",
                 }).
                 Execute()
               if err != nil {
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.updateContactGroup({
+              groupId: '123',
+              name: 'Operations Team',
+              emailAddresses: ['johnsmith@example.com', 'janesmith@example.com'],
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.update_contact_group(
+                "123",
+                name="Operations Team",
+                email_addresses=["johnsmith@example.com", "janesmith@example.com"],
+            )
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.update_contact_group(
+              '123',
+              name: 'Operations Team',
+              email_addresses: ['johnsmith@example.com', 'janesmith@example.com'],
+            )
     delete:
       operationId: delete-contact-group
       summary: Delete a contact group
@@ -372,6 +602,31 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.deleteContactGroup({
+              groupId: '123',
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.delete_contact_group("123")
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.delete_contact_group('123')
   /heartbeat:
     get:
       operationId: list-heartbeat-tests
@@ -460,6 +715,35 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listHeartbeatTests();
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_heartbeat_tests()
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_heartbeat_tests
+
+            pp res.data
     post:
       operationId: create-heartbeat-test
       summary: Create a heartbeat check
@@ -513,6 +797,41 @@ paths:
 
               fmt.Printf("%+v\n", res.Data.NewID)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.createHeartbeatTest({
+              name: 'Example Heartbeat',
+              period: 1800,
+            });
+
+            console.log(res.data.newId);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.create_heartbeat_test(
+                name="Example Heartbeat",
+                period=1800,
+            )
+
+            print(res.data.new_id)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.create_heartbeat_test('Example Heartbeat', 1800)
+
+            puts res.data.new_id
   /heartbeat/{test_id}:
     get:
       operationId: get-heartbeat-test
@@ -563,6 +882,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.getHeartbeatTest({
+              testId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.get_heartbeat_test("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.get_heartbeat_test('123')
+
+            pp res.data
     put:
       operationId: update-heartbeat-test
       summary: Update a heartbeat check
@@ -616,6 +966,41 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.updateHeartbeatTest({
+              testId: '123',
+              name: 'Example HTTP',
+              period: 1800,
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.update_heartbeat_test(
+                "123",
+                name="Example HTTP",
+                period=1800,
+            )
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.update_heartbeat_test(
+              '123',
+              name: 'Example HTTP',
+              period: 1800,
+            )
     delete:
       operationId: delete-heartbeat-test
       summary: Delete a heartbeat check
@@ -655,11 +1040,36 @@ paths:
               bearer := credentials.NewBearerWithStaticToken("my-api-token")
               client := statuscake.NewClient(statuscake.WithRequestCredentials(bearer))
 
-              err := client.DeletHeartbeatTest(context.Background(), "123").Execute()
+              err := client.DeleteHeartbeatTest(context.Background(), "123").Execute()
               if err != nil {
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.deleteHeartbeatTest({
+              testId: '123',
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.delete_heartbeat_test("123")
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.delete_heartbeat_test('123')
   /maintenance-windows:
     get:
       operationId: list-maintenance-windows
@@ -728,6 +1138,35 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listMaintenanceWindows();
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_maintenance_windows()
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_maintenance_windows
+
+            pp res.data
     post:
       operationId: create-maintenance-window
       summary: Create a maintenance window
@@ -762,6 +1201,7 @@ paths:
             import (
               "context"
               "fmt"
+              "time"
 
               "github.com/StatusCakeDev/statuscake-go"
               "github.com/StatusCakeDev/statuscake-go/credentials"
@@ -785,6 +1225,63 @@ paths:
 
               fmt.Printf("%+v\n", res.Data.NewID)
             }
+        - lang: JavaScript
+          source: |
+            import {
+              Client,
+              MaintenanceWindowRepeatInterval,
+              credentials,
+            } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.createMaintenanceWindow({
+              name: 'Weekends',
+              endAt: new Date('2021-07-11T06:00:00Z'),
+              repeatInterval: MaintenanceWindowRepeatInterval.Weekly,
+              startAt: new Date('2021-12-06T01:30:00Z'),
+              tags: ['production'],
+              timezone: 'UTC',
+            });
+
+            console.log(res.data.newId);
+        - lang: Python
+          source: |
+            from datetime import datetime, timezone
+
+            from statuscake import Client, credentials
+            from statuscake.models import MaintenanceWindowRepeatInterval
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.create_maintenance_window(
+                name="Weekends",
+                end_at=datetime(2021, 7, 11, 6, 0, tzinfo=timezone.utc),
+                repeat_interval=MaintenanceWindowRepeatInterval.Weekly,
+                start_at=datetime(2021, 12, 6, 1, 30, tzinfo=timezone.utc),
+                tags=["production"],
+                timezone="UTC",
+            )
+
+            print(res.data.new_id)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.create_maintenance_window(
+              'Weekends',
+              Time.utc(2021, 7, 11, 6, 0),
+              Time.utc(2021, 12, 6, 1, 30),
+              'UTC',
+              repeat_interval: '1w',
+              tags: %w[production],
+            )
+
+            puts res.data.new_id
   /maintenance-windows/{window_id}:
     get:
       operationId: get-maintenance-window
@@ -835,6 +1332,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.getMaintenanceWindow({
+              windowId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.get_maintenance_window("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.get_maintenance_window('123')
+
+            pp res.data
     put:
       operationId: update-maintenance-window
       summary: Update a maintenance window
@@ -871,6 +1399,7 @@ paths:
 
             import (
               "context"
+              "time"
 
               "github.com/StatusCakeDev/statuscake-go"
               "github.com/StatusCakeDev/statuscake-go/credentials"
@@ -892,6 +1421,60 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import {
+              Client,
+              MaintenanceWindowRepeatInterval,
+              credentials,
+            } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.updateMaintenanceWindow({
+              windowId: '123',
+              name: 'Weekends',
+              endAt: new Date('2021-07-11T06:00:00Z'),
+              repeatInterval: MaintenanceWindowRepeatInterval.Weekly,
+              startAt: new Date('2021-12-06T01:30:00Z'),
+              tags: ['production'],
+              timezone: 'UTC',
+            });
+        - lang: Python
+          source: |
+            from datetime import datetime, timezone
+
+            from statuscake import Client, credentials
+            from statuscake.models import MaintenanceWindowRepeatInterval
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.update_maintenance_window(
+                "123",
+                name="Weekends",
+                end_at=datetime(2021, 7, 11, 6, 0, tzinfo=timezone.utc),
+                repeat_interval=MaintenanceWindowRepeatInterval.Weekly,
+                start_at=datetime(2021, 12, 6, 1, 30, tzinfo=timezone.utc),
+                tags=["production"],
+                timezone="UTC",
+            )
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.update_maintenance_window(
+              '123',
+              name: 'Weekends',
+              end_at: Time.utc(2021, 7, 11, 6, 0),
+              repeat_interval: '1w',
+              start_at: Time.utc(2021, 12, 6, 1, 30),
+              tags: %w[production],
+              timezone: 'UTC',
+            )
     delete:
       operationId: delete-maintenance-window
       summary: Delete a maintenance window
@@ -937,6 +1520,31 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.deleteMaintenanceWindow({
+              windowId: '123',
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.delete_maintenance_window("123")
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.delete_maintenance_window('123')
   /pagespeed:
     get:
       operationId: list-pagespeed-tests
@@ -997,6 +1605,35 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listPagespeedTests();
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_pagespeed_tests()
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_pagespeed_tests
+
+            pp res.data
     post:
       operationId: create-pagespeed-test
       summary: Create a pagespeed check
@@ -1052,6 +1689,61 @@ paths:
 
               fmt.Printf("%+v\n", res.Data.NewID)
             }
+        - lang: JavaScript
+          source: |
+            import {
+              Client,
+              PagespeedTestCheckRate,
+              PagespeedTestRegion,
+              credentials,
+            } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.createPagespeedTest({
+              name: 'Example',
+              websiteUrl: 'https://www.example.com',
+              checkRate: PagespeedTestCheckRate.TenMinutes,
+              region: PagespeedTestRegion.UnitedKingdom,
+            });
+
+            console.log(res.data.newId);
+        - lang: Python
+          source: >
+            from statuscake import Client, credentials
+
+            from statuscake.models import PagespeedTestCheckRate,
+            PagespeedTestRegion
+
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+
+            res = client.create_pagespeed_test(
+                name="Example",
+                website_url="https://www.example.com",
+                check_rate=PagespeedTestCheckRate.TenMinutes,
+                region=PagespeedTestRegion.UnitedKingdom,
+            )
+
+
+            print(res.data.new_id)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.create_pagespeed_test(
+              'Example',
+              'https://www.example.com',
+              600,
+              'UK',
+            )
+
+            puts res.data.new_id
   /pagespeed/{test_id}:
     get:
       operationId: get-pagespeed-test
@@ -1102,6 +1794,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.getPagespeedTest({
+              testId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.get_pagespeed_test("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.get_pagespeed_test('123')
+
+            pp res.data
     put:
       operationId: update-pagespeed-test
       summary: Update a pagespeed check
@@ -1156,6 +1879,54 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import {
+              Client,
+              PagespeedTestCheckRate,
+              PagespeedTestRegion,
+              credentials,
+            } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.updatePagespeedTest({
+              testId: '123',
+              name: 'Example',
+              checkRate: PagespeedTestCheckRate.TenMinutes,
+              region: PagespeedTestRegion.UnitedKingdom,
+            });
+        - lang: Python
+          source: >
+            from statuscake import Client, credentials
+
+            from statuscake.models import PagespeedTestCheckRate,
+            PagespeedTestRegion
+
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+
+            client.update_pagespeed_test(
+                "123",
+                name="Example",
+                check_rate=PagespeedTestCheckRate.TenMinutes,
+                region=PagespeedTestRegion.UnitedKingdom,
+            )
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.update_pagespeed_test(
+              '123',
+              name: 'Example',
+              check_rate: 600,
+              region: 'UK',
+            )
     delete:
       operationId: delete-pagespeed-test
       summary: Delete a pagespeed check
@@ -1200,6 +1971,31 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.deletePagespeedTest({
+              testId: '123',
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.delete_pagespeed_test("123")
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.delete_pagespeed_test('123')
   /pagespeed/{test_id}/history:
     get:
       operationId: list-pagespeed-test-history
@@ -1279,6 +2075,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listPagespeedTestHistory({
+              testId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_pagespeed_test_history("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_pagespeed_test_history('123')
+
+            pp res.data
   /ssl:
     get:
       operationId: list-ssl-tests
@@ -1339,6 +2166,35 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listSslTests();
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_ssl_tests()
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_ssl_tests
+
+            pp res.data
     post:
       operationId: create-ssl-test
       summary: Create an SSL check
@@ -1397,6 +2253,64 @@ paths:
 
               fmt.Printf("%+v\n", res.Data.NewID)
             }
+        - lang: JavaScript
+          source: |
+            import {
+              Client,
+              SSLTestCheckRate,
+              credentials,
+            } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.createSslTest({
+              websiteUrl: 'https://www.example.com',
+              checkRate: SSLTestCheckRate.ThirtyMinutes,
+              alertAt: [1, 2, 3],
+              alertBroken: true,
+              alertExpiry: true,
+              alertMixed: true,
+              alertReminder: true,
+            });
+
+            console.log(res.data.newId);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+            from statuscake.models import SSLTestCheckRate
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.create_ssl_test(
+                website_url="https://www.example.com",
+                check_rate=SSLTestCheckRate.ThirtyMinutes,
+                alert_at=[1, 2, 3],
+                alert_broken=True,
+                alert_expiry=True,
+                alert_mixed=True,
+                alert_reminder=True,
+            )
+
+            print(res.data.new_id)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.create_ssl_test(
+              'https://www.example.com',
+              1800,
+              [1, 2, 3],
+              alert_broken: true,
+              alert_expiry: true,
+              alert_mixed: true,
+              alert_reminder: true,
+            )
+
+            puts res.data.new_id
   /ssl/{test_id}:
     get:
       operationId: get-ssl-test
@@ -1447,6 +2361,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.getSslTest({
+              testId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.get_ssl_test("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.get_ssl_test('123')
+
+            pp res.data
     put:
       operationId: update-ssl-test
       summary: Update an SSL check
@@ -1504,6 +2449,58 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import {
+              Client,
+              SSLTestCheckRate,
+              credentials,
+            } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.updateSslTest({
+              testId: '123',
+              checkRate: SSLTestCheckRate.ThirtyMinutes,
+              alertAt: [1, 2, 3],
+              alertBroken: true,
+              alertExpiry: true,
+              alertMixed: true,
+              alertReminder: true,
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+            from statuscake.models import SSLTestCheckRate
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.update_ssl_test(
+                "123",
+                check_rate=SSLTestCheckRate.ThirtyMinutes,
+                alert_at=[1, 2, 3],
+                alert_broken=True,
+                alert_expiry=True,
+                alert_mixed=True,
+                alert_reminder=True,
+            )
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.update_ssl_test(
+              '123',
+              check_rate: 1800,
+              alert_at: [1, 2, 3],
+              alert_broken: true,
+              alert_expiry: true,
+              alert_mixed: true,
+              alert_reminder: true,
+            )
     delete:
       operationId: delete-ssl-test
       summary: Delete an SSL check
@@ -1548,6 +2545,31 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.deleteSslTest({
+              testId: '123',
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.delete_ssl_test("123")
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.delete_ssl_test('123')
   /uptime:
     get:
       operationId: list-uptime-tests
@@ -1640,6 +2662,35 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listUptimeTests();
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_uptime_tests()
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_uptime_tests
+
+            pp res.data
     post:
       operationId: create-uptime-test
       summary: Create an uptime check
@@ -1696,6 +2747,59 @@ paths:
 
               fmt.Printf("%+v\n", res.Data.NewID)
             }
+        - lang: JavaScript
+          source: |
+            import {
+              Client,
+              UptimeTestCheckRate,
+              UptimeTestType,
+              credentials,
+            } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.createUptimeTest({
+              name: 'Example HTTP',
+              testType: UptimeTestType.Http,
+              websiteUrl: 'https://www.example.com',
+              checkRate: UptimeTestCheckRate.ThirtyMinutes,
+              regions: ['london', 'paris'],
+            });
+
+            console.log(res.data.newId);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+            from statuscake.models import UptimeTestCheckRate, UptimeTestType
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.create_uptime_test(
+                name="Example HTTP",
+                test_type=UptimeTestType.HTTP,
+                website_url="https://www.example.com",
+                check_rate=UptimeTestCheckRate.ThirtyMinutes,
+                regions=["london", "paris"],
+            )
+
+            print(res.data.new_id)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.create_uptime_test(
+              'Example HTTP',
+              'HTTP',
+              'https://www.example.com',
+              1800,
+              regions: %w[london paris],
+            )
+
+            puts res.data.new_id
   /uptime/{test_id}:
     get:
       operationId: get-uptime-test
@@ -1746,6 +2850,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.getUptimeTest({
+              testId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.get_uptime_test("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.get_uptime_test('123')
+
+            pp res.data
     put:
       operationId: update-uptime-test
       summary: Update an uptime check
@@ -1800,6 +2935,49 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import {
+              Client,
+              UptimeTestCheckRate,
+              credentials,
+            } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.updateUptimeTest({
+              testId: '123',
+              name: 'Example HTTP',
+              checkRate: UptimeTestCheckRate.ThirtyMinutes,
+              regions: ['london', 'paris'],
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+            from statuscake.models import UptimeTestCheckRate
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.update_uptime_test(
+                "123",
+                name="Example HTTP",
+                check_rate=UptimeTestCheckRate.ThirtyMinutes,
+                regions=["london", "paris"],
+            )
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.update_uptime_test(
+              '123',
+              name: 'Example HTTP',
+              check_rate: 1800,
+              regions: %w[london paris],
+            )
     delete:
       operationId: delete-uptime-test
       summary: Delete an uptime check
@@ -1844,6 +3022,31 @@ paths:
                 panic(err)
               }
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            await client.deleteUptimeTest({
+              testId: '123',
+            });
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            client.delete_uptime_test("123")
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            client.delete_uptime_test('123')
   /uptime/{test_id}/history:
     get:
       operationId: list-uptime-test-history
@@ -1920,6 +3123,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listUptimeTestHistory({
+              testId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_uptime_test_history("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_uptime_test_history('123')
+
+            pp res.data
   /uptime/{test_id}/periods:
     get:
       operationId: list-uptime-test-periods
@@ -2000,6 +3234,37 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listUptimeTestPeriods({
+              testId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_uptime_test_periods("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_uptime_test_periods('123')
+
+            pp res.data
   /uptime/{test_id}/alerts:
     get:
       operationId: list-uptime-test-alerts
@@ -2068,13 +3333,44 @@ paths:
               bearer := credentials.NewBearerWithStaticToken("my-api-token")
               client := statuscake.NewClient(statuscake.WithRequestCredentials(bearer))
 
-              res, err := client.ListSentAlerts(context.Background(), "123").Execute()
+              res, err := client.ListUptimeTestAlerts(context.Background(), "123").Execute()
               if err != nil {
                 panic(err)
               }
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listUptimeTestAlerts({
+              testId: '123',
+            });
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_uptime_test_alerts("123")
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_uptime_test_alerts('123')
+
+            pp res.data
   /uptime-locations:
     get:
       operationId: list-uptime-monitoring-locations
@@ -2127,6 +3423,35 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listUptimeMonitoringLocations();
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_uptime_monitoring_locations()
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_uptime_monitoring_locations
+
+            pp res.data
   /pagespeed-locations:
     get:
       operationId: list-pagespeed-monitoring-locations
@@ -2179,6 +3504,35 @@ paths:
 
               fmt.Printf("%+v\n", res.Data)
             }
+        - lang: JavaScript
+          source: |
+            import { Client, credentials } from '@statuscake/statuscake-js';
+
+            const client = new Client({
+              credentials: new credentials.Bearer('my-api-token'),
+            });
+
+            const res = await client.listPagespeedMonitoringLocations();
+
+            console.log(res.data);
+        - lang: Python
+          source: |
+            from statuscake import Client, credentials
+
+            client = Client(credentials.Bearer("my-api-token"))
+
+            res = client.list_pagespeed_monitoring_locations()
+
+            print(res.data)
+        - lang: Ruby
+          source: |
+            require 'statuscake'
+
+            client = StatusCake::Client.new('my-api-token')
+
+            res = client.list_pagespeed_monitoring_locations
+
+            pp res.data
 definitions:
   APIResponse:
     required:
@@ -2266,7 +3620,7 @@ definitions:
         description: The total number of results
         type: integer
         format: int32
-        minimum: 1
+        minimum: 0
   ContactGroups:
     required:
       - data
@@ -2334,7 +3688,7 @@ definitions:
       ping_url:
         description: |-
           URL or IP address of an endpoint to push uptime events. Currently
-          this only supports HTTP GET endpoints
+          this only supports HTTP POST endpoints
         type: string
         format: uri
         x-export-param-name-override: PingURL
@@ -2364,7 +3718,7 @@ definitions:
       ping_url:
         description: |-
           URL or IP address of an endpoint to push uptime events. Currently
-          this only supports HTTP GET endpoints
+          this only supports HTTP POST endpoints
         type: string
         format: uri
         x-export-param-name-override: PingURL
@@ -2414,7 +3768,7 @@ definitions:
       ping_url:
         description: |-
           URL or IP address of an endpoint to push uptime events. Currently
-          this only supports HTTP GET endpoints
+          this only supports HTTP POST endpoints
         type: string
         format: uri
         x-export-param-name-override: PingURL
